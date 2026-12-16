@@ -1,0 +1,101 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: inventory-data
+spec:
+  accessModes:
+  - ReadWriteOnce
+  resources:
+    requests:
+      storage: 256Mi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: inventory
+spec:
+  replicas: 3
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app: inventory
+  template:
+    metadata:
+      labels:
+        app: inventory
+    spec:
+      containers:
+      - name: inventory
+        image: msoa-inventory:split-local
+        imagePullPolicy: IfNotPresent
+        ports:
+        - containerPort: 8083
+        env:
+        - name: INTERNAL_KEY
+          valueFrom:
+            secretKeyRef:
+              name: lab7-credentials
+              key: INTERNAL_KEY
+        - name: HOST
+          value: 0.0.0.0
+        - name: INFRA_HOST
+          value: 0.0.0.0
+        - name: DATA_DIR
+          value: /app/data
+        - name: LAB4
+          value: '1'
+        - name: REGISTRY_URL
+          value: http://registry:8079
+        - name: GATEWAY_INTERNAL_URL
+          value: http://gateway:8080
+        - name: RABBITMQ_URL
+          valueFrom:
+            secretKeyRef:
+              name: lab7-credentials
+              key: RABBITMQ_URL
+        - name: KAFKA_BROKERS
+          value: kafka:9092
+        - name: PORT
+          value: '8083'
+        - name: INVENTORY_GRPC_ADDRESS
+          value: 0.0.0.0:50051
+        - name: ADVERTISE_HOST
+          value: nginx-lab7
+        - name: INSTANCE_ID
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.name
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: 8083
+          periodSeconds: 3
+          timeoutSeconds: 2
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 8083
+          initialDelaySeconds: 20
+          periodSeconds: 15
+          timeoutSeconds: 3
+        volumeMounts:
+        - name: data
+          mountPath: /app/data
+        resources:
+          requests:
+            cpu: 100m
+            memory: 128Mi
+          limits:
+            cpu: 500m
+            memory: 256Mi
+      enableServiceLinks: false
+      securityContext:
+        fsGroup: 1000
+      volumes:
+      - name: data
+        persistentVolumeClaim:
+          claimName: inventory-data
