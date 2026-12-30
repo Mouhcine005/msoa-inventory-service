@@ -1,0 +1,76 @@
+LAB 9  |  INVENTORY  |  MSOA
+Q1 CPU HPA  min=1  max=6  initial=3  target=70%
+40m / 200m = 20%  -> ceil(3 x 20/70) = 1 replicas [theory]
+180m / 200m = 90%  -> ceil(3 x 90/70) = 4 replicas [theory]
+Generating temporary credentials and starting six local LAB6 services ...
+
+Q4–7  JWT • test accounts, login, gateway and direct requests
+gateway    POST /api/auth/register 200 OK
+gateway    POST /api/auth/login 200 OK
+RS256 verified locally. Session duration 900 seconds. No token printed.
+orders     GET /health 200 OK
+1. No token
+orders     GET /api/orders 401 Missing, invalid or expired JWT
+gateway    POST /api/orders 200 OK
+2. Invalid signature and expired token
+orders     GET /api/orders/841289b2-fc75-4939-ae34-2f0bdfa4672b 401 Missing, invalid or expired JWT
+orders     GET /api/orders/841289b2-fc75-4939-ae34-2f0bdfa4672b 401 Missing, invalid or expired JWT
+3. Different customer and forbidden role
+orders     GET /api/orders/841289b2-fc75-4939-ae34-2f0bdfa4672b 403 Access denied
+orders     PATCH /api/orders/841289b2-fc75-4939-ae34-2f0bdfa4672b/status 403 Administrator required
+orders     GET /api/orders?userId=another 403 Access denied
+4. Owner, direct and through gateway
+orders     GET /api/orders/841289b2-fc75-4939-ae34-2f0bdfa4672b 200 OK
+gateway    GET /api/orders/841289b2-fc75-4939-ae34-2f0bdfa4672b 200 OK
+gateway    GET /api/orders 401 Missing, invalid or expired JWT
+orders     GET /api/orders 401 Missing, invalid or expired JWT
+orders     POST /api/orders 403 Invalid userId
+auth       GET /api/auth/me 401 Missing, invalid or expired JWT
+auth       GET /api/auth/me 401 Missing, invalid or expired JWT
+auth       GET /api/auth/me 200 OK
+inventory  GET /api/inventory/1 401 Missing, invalid or expired JWT
+inventory  GET /api/inventory/1 401 Missing, invalid or expired JWT
+inventory  GET /api/inventory/1 200 OK
+catalog    POST /api/products 401 Missing, invalid or expired JWT
+catalog    POST /api/products 401 Missing, invalid or expired JWT
+catalog    POST /api/products 403 Administrator required
+payments   GET /api/payments 401 Missing, invalid or expired JWT
+payments   GET /api/payments 401 Missing, invalid or expired JWT
+payments   GET /api/payments 200 OK
+shipping   GET /api/shipments 401 Missing, invalid or expired JWT
+shipping   GET /api/shipments 401 Missing, invalid or expired JWT
+shipping   GET /api/shipments 200 OK
+catalog    POST /api/products 200 OK
+
+Q8–10  Mutual TLS • Orders to Payments
+none TLS rejected ERR_SSL_TLSV13_ALERT_CERTIFICATE_REQUIRED
+outsider TLS rejected ECONNRESET
+Shipping trusted CA but wrong identity -> 403
+gateway    POST /api/payments 200 OK
+orders     GET /api/orders/841289b2-fc75-4939-ae34-2f0bdfa4672b 200 OK
+Orders certificate -> Payments capture succeeded
+gateway    POST /api/shipments 200 OK
+
+Q11–12  OAuth 2.0 Client Credentials
+OAuth2 accounting payments:read 200
+OAuth2 warehouse stock:read stock:write 200
+OAuth2 supplier1 products:create products:write 200
+OAuth2 supplier2 products:write 200
+OAuth2 accounting stock:write 400
+payments   GET /api/payments 200 OK
+payments   POST /api/payments 403 Read-only finance
+orders     GET /api/orders 403 Partner denied
+orders     GET /api/orders/841289b2-fc75-4939-ae34-2f0bdfa4672b 403 Partner denied
+orders     GET /api/orders/841289b2-fc75-4939-ae34-2f0bdfa4672b 403 Partner denied
+inventory  GET /api/inventory/1 200 OK
+inventory  PATCH /api/inventory/1 200 OK
+OAuth2 warehouse stock:read 200
+inventory  PATCH /api/inventory/1 403 Insufficient scope
+catalog    POST /api/products 200 OK
+catalog    PATCH /api/products/8 200 OK
+catalog    PATCH /api/products/8 403 Another supplier
+orders     POST /api/orders/841289b2-fc75-4939-ae34-2f0bdfa4672b/cancel 200 OK
+payments   GET /api/payments 200 OK
+inventory  GET /api/inventory/1 200 OK
+Verified cancellation, Orders refund and inventory release.
+PASS | 57 checks | six independent services + gateway | temporary SQLite

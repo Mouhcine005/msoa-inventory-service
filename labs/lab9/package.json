@@ -1,0 +1,1 @@
+{"name":"msoa-lab9","private":true,"type":"module","engines":{"node":">=24"},"scripts":{"start":"node --no-warnings lab9/demo.mjs --live --open","test":"node --no-warnings lab9/demo.mjs","cpu":"node smoke-load.mjs"}}

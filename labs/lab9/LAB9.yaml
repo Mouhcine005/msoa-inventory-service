@@ -1,0 +1,51 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: lab9-inventory
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      lab9: inventory
+  template:
+    metadata:
+      labels:
+        lab9: inventory
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: inventory
+          image: lab9-inventory:local
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: CPU_M
+              value: "40"
+          resources:
+            requests:
+              cpu: 200m
+              memory: 48Mi
+            limits:
+              cpu: 500m
+              memory: 128Mi
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: lab9-inventory
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: lab9-inventory
+  minReplicas: 1
+  maxReplicas: 6
+  behavior:
+    scaleDown:
+      stabilizationWindowSeconds: 30
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70

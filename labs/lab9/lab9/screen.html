@@ -1,0 +1,27 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>LAB 9 · Orders</title>
+<style>body{max-width:900px;margin:5vh auto;padding:0 4%;background:#f2f5f9;color:#172942;font:16px/1.5 system-ui}h1{letter-spacing:-1.5px;font-size:38px;margin:4px 0}small{color:#175a82;font-weight:700}section{background:white;padding:20px;border-radius:14px;margin:16px 0}button{background:#143455;color:white;border:none;border-radius:6px;padding:12px;margin:4px;cursor:pointer;font-weight:600}button:hover,button:focus{background:#00756c}pre{white-space:pre-wrap;overflow-wrap:anywhere}strong{color:#006855}h2{font-size:19px;margin:0 0 10px}</style>
+<small>MSOA / LAB 9 &nbsp; · &nbsp; OSSAMA ASHAD</small><h1>Orders · Security checks</h1>
+<p>One fictional order. Each button makes a real request to the local gateway. The terminal also tests direct access to Orders.</p>
+<section><h2>JWT and order ownership</h2><button id="login">1 · Sign in as owner</button><button id="none">No token</button><button id="bad">Invalid token</button><button id="other">Other customer</button><button id="own">Order owner</button><button id="status">Change status as customer</button><p id="session">Sign in first to enable the owner test.</p><strong id="code" aria-live="polite"></strong><pre id="result"></pre></section>
+<section><h2>CPU autoscaling · theoretical values</h2>3 replicas × 200m requested per pod · target 70% · range 1–6<br>Regular hours · 40m = 20% → ceil(3 × 20 / 70) = 1<br>Flash sale · 180m = 90% → ceil(3 × 90 / 70) = 4</section>
+<section><h2>Live startup tests · terminal</h2><pre id="log"></pre></section>
+<script>
+let jwt;
+const el=id=>document.getElementById(id);
+async function show(path,options){
+ const r=await fetch(path,options),data=await r.json();
+ el('code').textContent='HTTP '+r.status+' · '+(data.message||'Access granted');
+ el('result').textContent=JSON.stringify(data,null,2);
+}
+el('login').onclick=async()=>{
+ const r=await fetch('/example-login',{method:'POST'});
+ jwt=(await r.json()).token;
+ el('session').textContent='Signed in · RS256 · 15 min · JWT held in memory';
+ await show('/api/auth/me',{headers:{Authorization:'Bearer '+jwt}});
+};
+el('none').onclick=()=>show('/api/orders/ORDER_ID');
+el('bad').onclick=()=>show('/api/orders/ORDER_ID',{headers:{Authorization:'Bearer invalid'}});
+el('other').onclick=async()=>{const t=await (await fetch('/example-other',{method:'POST'})).json();await show('/api/orders/ORDER_ID',{headers:{Authorization:'Bearer '+t.token}})};
+el('own').onclick=()=>show('/api/orders/ORDER_ID',{headers:{Authorization:'Bearer '+jwt}});
+el('status').onclick=()=>show('/api/orders/ORDER_ID/status',{method:'PATCH',headers:{Authorization:'Bearer '+jwt,'Content-Type':'application/json'},body:JSON.stringify({status:'PAID'})});
+</script></html>

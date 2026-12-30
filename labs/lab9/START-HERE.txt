@@ -1,0 +1,7 @@
+LAB 9   /   Mouhcine Ayar Inventory
+
+1. Open README.md for Q1–12 and your role.
+2. Open TERMINAL-RESULTS.txt for recorded HTTP and TLS evidence.
+3. Run npm test from this folder or double-click RUN.command on macOS.
+4. Look at backend/services/inventory/index.mjs, lab9/security.mjs and LAB9.yaml.
+5. CPU.txt contains local measurements. Complete live Kubernetes monitoring in class.
