@@ -170,3 +170,7 @@ Source revision · [Maaskk/msoa-ecommerce at e070962](https://github.com/Maaskk/
 ## Labs
 
 See the [lab index](labs/README.md).
+
+## Lab 9
+
+Security and autoscaling for this service are described in [docs/LAB9.md](docs/LAB9.md). Set `LAB9=1` to enable JWT and mTLS.

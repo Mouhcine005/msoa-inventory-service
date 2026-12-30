@@ -13,3 +13,6 @@ spec:
   - name: grpc
     port: 50051
     targetPort: 50051
+  - name: mtls
+    port: 8443
+    targetPort: 8443

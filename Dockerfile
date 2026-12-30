@@ -13,6 +13,8 @@ COPY backend/communication/outbox.mjs backend/communication/outbox.mjs
 COPY contracts/inventory.proto contracts/inventory.proto
 COPY backend/services/inventory/ backend/services/inventory/
 COPY backend/database/ backend/database/
+COPY backend/security/ backend/security/
+COPY scripts/load.mjs scripts/load.mjs
 COPY backend/migration/ backend/migration/
 
 RUN mkdir -p /data && chown node:node /data

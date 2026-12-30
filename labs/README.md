@@ -9,6 +9,6 @@
 | 6 | Container image | [Dockerfile](../Dockerfile) |
 | 7 | Kubernetes | [kubernetes/](../kubernetes) |
 | 8 | PostgreSQL | [main README](../README.md), [postgres.yaml](../kubernetes/postgres.yaml) |
-| 9 | Resilience and security | [labs/lab9](lab9) |
+| 9 | Resilience and security | [docs/LAB9.md](../docs/LAB9.md), [demo copy](lab9) |
 
-Lab 9 is a self-contained copy with its own runtime and fixtures for the other services. It does not change the service at the repository root. Live Kubernetes readings are still pending.
+Lab 9 is a self-contained copy with its own runtime and fixtures for the other services. The real service implements it too. Live Kubernetes readings are still pending.

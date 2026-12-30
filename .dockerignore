@@ -7,3 +7,4 @@
 !contracts/
 !contracts/*.proto
 backend/data/
+!scripts/load.mjs

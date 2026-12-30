@@ -99,6 +99,14 @@ export function createStore(pool) {
       });
     },
 
+    async setStock(productId, stock) {
+      const { rowCount } = await pool.query(
+        "UPDATE inventory_items SET stock = $2, updated_at = now() WHERE product_id = $1",
+        [productId, stock],
+      );
+      return rowCount === 1;
+    },
+
     ping: () => pool.query("SELECT 1"),
   };
 }

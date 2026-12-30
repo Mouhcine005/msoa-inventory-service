@@ -11,6 +11,7 @@ import { lab4 } from "../../communication/outbox.mjs";
 import { startInventoryRpc } from "../../communication/inventory-rpc.mjs";
 import { createPool, connectWithRetry } from "../../database/postgres.mjs";
 import { createStore } from "./store.mjs";
+import { lab9, authorize, listenMutualTls } from "../../security/lab9.mjs";
 
 const pool = createPool();
 const store = createStore(pool);
@@ -36,13 +37,24 @@ async function checkStock(lines) {
 }
 if (lab4) await startInventoryRpc(checkStock);
 
-serve("inventory", async (req, url, b) => {
+const server = serve("inventory", async (req, url, b) => {
   let p = url.pathname;
   if (req.method === "GET" && p === "/ready") {
     await guard(store.ping);
     return { service: "inventory", status: "UP" };
   }
+  // The mTLS port is reserved for the Orders service.
+  if (lab9 && req.peer !== undefined) assert(req.peer === "orders", "Unauthorized service identity", 403);
+  if (req.method === "PATCH" && lab9 && /^\/api\/inventory\/\d+$/.test(p)) {
+    const user = authorize(req, "stock:write");
+    assert(user.role === "PARTNER", "Inventory partner required", 403);
+    const productId = Number(p.split("/").pop());
+    assert(Number.isSafeInteger(b.stock) && b.stock >= 0, "Invalid stock");
+    assert(Number.isSafeInteger(productId) && (await guard(() => store.setStock(productId, b.stock))), "Unknown product", 404);
+    return { productId, stock: b.stock };
+  }
   if (req.method === "GET" && /^\/api\/inventory\/\d+$/.test(p)) {
+    if (lab9 && !req.peer) authorize(req, "stock:read");
     const raw = p.split("/").pop();
     const productId = Number(raw);
     // Exact match only, as before: "007" or an oversized number is unknown.
@@ -54,13 +66,16 @@ serve("inventory", async (req, url, b) => {
     return { productId, stock };
   }
   if (req.method === "POST" && p === "/api/inventory/check") {
+    if (lab9 && !req.peer) authorize(req, "stock:read");
     return { available: await checkStock(b.items) };
   }
   if (
     req.method === "POST" &&
     ["/api/inventory/reserve", "/api/inventory/release"].includes(p)
   ) {
-    requireInternal(req);
+    // LAB9: the shared key is no longer enough, the caller must present the Orders certificate.
+    if (lab9) assert(req.peer === "orders", "Service certificate required", 403);
+    else requireInternal(req);
     let list = items(b.items);
     let key = b.reservationId || id();
     assert(
@@ -74,5 +89,7 @@ serve("inventory", async (req, url, b) => {
   }
   fail(404, "Not found");
 });
+
+if (lab9) listenMutualTls(server);
 
 process.on("SIGINT", () => process.exit(0));
