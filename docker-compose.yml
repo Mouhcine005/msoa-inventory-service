@@ -1,0 +1,41 @@
+services:
+  postgres:
+    image: postgres:15
+    environment:
+      POSTGRES_DB: ${PGDATABASE:-inventory}
+      POSTGRES_USER: ${PGUSER:-inventory}
+      POSTGRES_PASSWORD: ${PGPASSWORD:?Set PGPASSWORD in .env}
+    ports:
+      - "127.0.0.1:${PGPORT:-5432}:5432"
+    volumes:
+      - inventory-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  inventory:
+    build: .
+    image: msoa-inventory:split-local
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      INTERNAL_KEY: ${INTERNAL_KEY:?Set INTERNAL_KEY in .env}
+      PORT: 8083
+      LAB4: ${LAB4:-0}
+      INVENTORY_GRPC_ADDRESS: 0.0.0.0:50051
+      PGHOST: postgres
+      PGPORT: 5432
+      PGDATABASE: ${PGDATABASE:-inventory}
+      PGUSER: ${PGUSER:-inventory}
+      PGPASSWORD: ${PGPASSWORD}
+    ports:
+      - "127.0.0.1:8083:8083"
+      - "127.0.0.1:50051:50051"
+    restart: unless-stopped
+
+volumes:
+  inventory-pgdata:

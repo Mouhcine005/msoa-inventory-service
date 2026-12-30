@@ -11,15 +11,16 @@ let client;
 export function startInventoryRpc(checkStock) {
   const server = new grpc.Server();
   server.addService(Inventory.service, {
-    checkStock(call, done) {
+    async checkStock(call, done) {
       if (call.metadata.get("x-internal-key")[0] !== secret()) {
         return done({ code: grpc.status.PERMISSION_DENIED, message: "Internal credentials required" });
       }
       try {
         const list = call.request.items.map(({ productId, quantity }) => ({ productId, quantity }));
-        done(null, { available: checkStock(list) });
+        done(null, { available: await checkStock(list) });
       } catch (error) {
-        done({ code: error.status === 400 ? grpc.status.INVALID_ARGUMENT : grpc.status.INTERNAL,
+        done({ code: error.status === 400 ? grpc.status.INVALID_ARGUMENT
+          : error.status === 503 ? grpc.status.UNAVAILABLE : grpc.status.INTERNAL,
           message: error.status === 400 ? error.message : "Inventory check failed" });
       }
     },

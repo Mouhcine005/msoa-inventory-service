@@ -1,4 +1,4 @@
-# Lab index · Inventory (Mouhcine Ayar)
+﻿# Lab index · Inventory (Mouhcine Ayar)
 
 | Lab | Topic | Where |
 |---|---|---|
@@ -8,6 +8,7 @@
 | 5 | Service registration and discovery | [registration.mjs](../backend/infrastructure/registration.mjs) |
 | 6 | Container image | [Dockerfile](../Dockerfile) |
 | 7 | Kubernetes | [kubernetes/](../kubernetes) |
+| 8 | PostgreSQL | [main README](../README.md), [postgres.yaml](../kubernetes/postgres.yaml) |
 | 9 | Resilience and security | [labs/lab9](lab9) |
 
 Lab 9 is a self-contained copy with its own runtime and fixtures for the other services. It does not change the service at the repository root. Live Kubernetes readings are still pending.

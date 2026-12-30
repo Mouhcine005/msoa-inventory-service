@@ -1,0 +1,32 @@
+# One-time SQLite to PostgreSQL copy. Run while the inventory Deployment is scaled to 0.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: inventory-migrate
+spec:
+  backoffLimit: 0
+  template:
+    spec:
+      restartPolicy: Never
+      securityContext:
+        fsGroup: 1000
+      containers:
+      - name: migrate
+        image: msoa-inventory:split-local
+        imagePullPolicy: IfNotPresent
+        command: [node, backend/migration/sqlite-to-postgres.mjs, /app/data/inventory.sqlite]
+        env:
+        - {name: PGHOST, value: inventory-postgres}
+        - {name: PGDATABASE, value: inventory}
+        - {name: PGUSER, value: inventory}
+        - name: PGPASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: inventory-postgres
+              key: PGPASSWORD
+        volumeMounts:
+        - {name: data, mountPath: /app/data}
+      volumes:
+      - name: data
+        persistentVolumeClaim:
+          claimName: inventory-data

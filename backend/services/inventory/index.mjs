@@ -1,40 +1,60 @@
 import { readFileSync } from "node:fs";
 import {
   serve,
-  database,
-  get,
-  put,
   items,
   assert,
-  txn,
   requireInternal,
   id,
   fail,
 } from "../../shared/runtime.mjs";
 import { lab4 } from "../../communication/outbox.mjs";
 import { startInventoryRpc } from "../../communication/inventory-rpc.mjs";
+import { createPool, connectWithRetry } from "../../database/postgres.mjs";
+import { createStore } from "./store.mjs";
 
-const db = database("inventory");
-function checkStock(lines) {
-  return items(lines).every(
-    (x) => (get(db, x.productId)?.stock ?? -1) >= x.quantity,
-  );
+const pool = createPool();
+const store = createStore(pool);
+await connectWithRetry(pool);
+await store.seed(
+  JSON.parse(readFileSync(new URL("../../seed/products.json", import.meta.url))),
+);
+
+// Errors with a status are business errors. Anything else is a database failure.
+async function guard(work) {
+  try {
+    return await work();
+  } catch (error) {
+    if (error.status) throw error;
+    console.error("Inventory database error:", error.code || "", error.message);
+    fail(503, "Inventory database temporarily unavailable");
+  }
 }
-for (const p of JSON.parse(
-  readFileSync(new URL("../../seed/products.json", import.meta.url)),
-))
-  if (!get(db, p.id)) put(db, { id: p.id, stock: p.stock });
+
+async function checkStock(lines) {
+  const list = items(lines);
+  return guard(() => store.checkStock(list));
+}
 if (lab4) await startInventoryRpc(checkStock);
 
 serve("inventory", async (req, url, b) => {
   let p = url.pathname;
+  if (req.method === "GET" && p === "/ready") {
+    await guard(store.ping);
+    return { service: "inventory", status: "UP" };
+  }
   if (req.method === "GET" && /^\/api\/inventory\/\d+$/.test(p)) {
-    const r = get(db, p.split("/").pop());
-    assert(r, "Unknown product", 404);
-    return { productId: r.id, stock: r.stock };
+    const raw = p.split("/").pop();
+    const productId = Number(raw);
+    // Exact match only, as before: "007" or an oversized number is unknown.
+    const stock =
+      Number.isSafeInteger(productId) && String(productId) === raw
+        ? await guard(() => store.getStock(productId))
+        : null;
+    assert(stock !== null, "Unknown product", 404);
+    return { productId, stock };
   }
   if (req.method === "POST" && p === "/api/inventory/check") {
-    return { available: checkStock(b.items) };
+    return { available: await checkStock(b.items) };
   }
   if (
     req.method === "POST" &&
@@ -44,53 +64,15 @@ serve("inventory", async (req, url, b) => {
     let list = items(b.items);
     let key = b.reservationId || id();
     assert(
-      typeof key === "string" && key.length < 150,
+      // PostgreSQL text cannot contain the NUL character.
+      typeof key === "string" && key.length < 150 && !key.includes("\0"),
       "Invalid reservation ID",
     );
-    return txn(db, () => {
-      let old = get(db, "r:" + key);
-      if (p.endsWith("reserve")) {
-        if (old) {
-          assert(
-            JSON.stringify(old.items) === JSON.stringify(list),
-            "Reservation payload conflict",
-            409,
-          );
-          assert(
-            old.status === "RESERVED",
-            "Reservation already released",
-            409,
-          );
-          return { success: true, reservationId: key };
-        }
-        assert(
-          list.every((x) => (get(db, x.productId)?.stock ?? -1) >= x.quantity),
-          "Insufficient stock",
-          409,
-        );
-        for (const x of list) {
-          let s = get(db, x.productId);
-          s.stock -= x.quantity;
-          put(db, s);
-        }
-        put(db, { id: "r:" + key, status: "RESERVED", items: list });
-      } else {
-        assert(old, "Unknown reservation", 404);
-        assert(
-          JSON.stringify(old.items) === JSON.stringify(list),
-          "Reservation payload conflict",
-          409,
-        );
-        if (old.status === "RELEASED") return { success: true };
-        for (const x of old.items) {
-          let s = get(db, x.productId);
-          s.stock += x.quantity;
-          put(db, s);
-        }
-        put(db, { ...old, status: "RELEASED" });
-      }
-      return { success: true, reservationId: key };
-    });
+    return guard(() =>
+      p.endsWith("reserve") ? store.reserve(key, list) : store.release(key, list),
+    );
   }
   fail(404, "Not found");
 });
+
+process.on("SIGINT", () => process.exit(0));

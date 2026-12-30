@@ -46,6 +46,19 @@ spec:
           value: 0.0.0.0
         - name: DATA_DIR
           value: /app/data
+        - name: PGHOST
+          value: inventory-postgres
+        - name: PGPORT
+          value: '5432'
+        - name: PGDATABASE
+          value: inventory
+        - name: PGUSER
+          value: inventory
+        - name: PGPASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: inventory-postgres
+              key: PGPASSWORD
         - name: LAB4
           value: '1'
         - name: REGISTRY_URL
@@ -71,7 +84,7 @@ spec:
               fieldPath: metadata.name
         readinessProbe:
           httpGet:
-            path: /health
+            path: /ready
             port: 8083
           periodSeconds: 3
           timeoutSeconds: 2

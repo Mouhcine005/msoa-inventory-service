@@ -166,3 +166,7 @@ CAP applies when a network partition occurs: a replicated system must give up co
 | | Schema migration versioning, reservation expiry |
 
 Source revision · [Maaskk/msoa-ecommerce at e070962](https://github.com/Maaskk/msoa-ecommerce/tree/e0709620a13ad5895b2a9d53760a76800b852d0d)
+
+## Labs
+
+See the [lab index](labs/README.md).

@@ -8,10 +8,14 @@
   },
   "scripts": {
     "start": "node backend/services/inventory/index.mjs",
-    "start:env": "node --env-file=.env backend/services/inventory/index.mjs"
+    "start:env": "node --env-file=.env backend/services/inventory/index.mjs",
+    "migrate": "node backend/migration/sqlite-to-postgres.mjs",
+    "migrate:env": "node --env-file=.env backend/migration/sqlite-to-postgres.mjs",
+    "test": "node --test --test-concurrency=1 \"tests/*.test.mjs\""
   },
   "dependencies": {
     "@grpc/grpc-js": "^1.14.7",
-    "@grpc/proto-loader": "^0.8.1"
+    "@grpc/proto-loader": "^0.8.1",
+    "pg": "^8.23.1"
   }
 }
