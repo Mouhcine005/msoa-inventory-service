@@ -1,0 +1,21 @@
+# Turns on JWT and mTLS. Apply only once Auth issues these JWTs and Orders uses its certificate.
+spec:
+  template:
+    spec:
+      containers:
+      - name: inventory
+        env:
+        - name: LAB9
+          value: '1'
+        - name: TLS_DIR
+          value: /tls
+        ports:
+        - containerPort: 8443
+        volumeMounts:
+        - name: lab9-tls
+          mountPath: /tls
+          readOnly: true
+      volumes:
+      - name: lab9-tls
+        secret:
+          secretName: inventory-lab9-tls
